@@ -196,6 +196,14 @@ jobs:
             '{image: $image, digest: $digest, ref: "\($image)@\($digest)", tags: ["sha-\($commit)"], platforms: {"linux/amd64": $amd64, "linux/arm64": $arm64}, commit: $commit}' \
             >"record/twt-$APP.json"
 
+      # The attestation action pushes through the Docker credential store,
+      # which the regctl login above does not populate.
+      - name: Log in for attestation
+        shell: nix develop .#ci --command bash -euo pipefail {0}
+        run: |
+          printf '%s' "$REGISTRY_PASSWORD" \
+            | crane auth login ghcr.io --username "$REGISTRY_USERNAME" --password-stdin
+
       - name: Attest build provenance
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
