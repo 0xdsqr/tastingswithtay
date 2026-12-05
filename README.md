@@ -44,3 +44,11 @@ existing database. Production schema changes must use migrations, never `drizzle
 `helm/twt-app` is the hardened shared workload chart for the separately deployed web and admin
 applications. Immutable release selection and deployment orchestration remain outside this
 repository.
+
+## Releases
+
+Every push to `master` runs the `Check` workflow, which builds, scans, pushes, and attests the
+`tastingswithtay-web` and `tastingswithtay-admin` images. When it succeeds,
+`trigger-deployment-promotion.yml` asks `dsqr-labs/deployments` to promote each app. The promoter
+verifies the run and the image attestation, then opens a release PR there; merging that PR is what
+changes the cluster.
