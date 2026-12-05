@@ -35,8 +35,6 @@ dockerTools.streamLayeredImage {
     Cmd = [
       "${nodejs-slim}/bin/node"
       "--import"
-      "${otelRuntime}/loader.mjs"
-      "--import"
       "${otelRuntime}/instrumentation.mjs"
       "${bundle}/server/index.mjs"
     ];

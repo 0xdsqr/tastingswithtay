@@ -12,6 +12,7 @@
         "@opentelemetry/instrumentation-pg": "0.78.0",
         "@opentelemetry/instrumentation-undici": "0.35.1",
         "@opentelemetry/sdk-node": "0.301.2",
+        "import-in-the-middle": "3.6.0",
       },
     },
   },

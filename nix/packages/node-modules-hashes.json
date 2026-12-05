@@ -3,5 +3,5 @@
   "aarch64-linux": "sha256-ysWmKOzePnyVwbKt7SQnQT4iekoNd1PNs/QgvDsqEVk=",
   "x86_64-darwin": "sha256-ooCVWU9IDFXVHZ+OHRw+iNVqEvdi8UH623obxN/YcIs=",
   "x86_64-linux": "sha256-TM3Q36DKVvMzCnsFriM56gMuLnKvfJZ1ulR1teYCcMc=",
-  "otel-runtime": "sha256-h+zqLaKa0fD8F+Hv5rS+YoVCzVTDI+Do/K6EX846I78="
+  "otel-runtime": "sha256-3qb8TLG6gso0i8NendrJWvznVFHqmEKtfZUSFkDV0vE="
 }

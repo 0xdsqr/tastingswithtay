@@ -1,4 +1,4 @@
-# OpenTelemetry preload modules and their production dependencies. Pure
+# OpenTelemetry preload module and its production dependencies. Pure
 # JavaScript, so a single hash covers every platform.
 {
   lib,
@@ -36,7 +36,7 @@ stdenvNoCC.mkDerivation {
     runHook preInstall
 
     mkdir -p "$out"
-    cp -R node_modules loader.mjs instrumentation.mjs package.json "$out/"
+    cp -R node_modules instrumentation.mjs package.json "$out/"
 
     runHook postInstall
   '';
