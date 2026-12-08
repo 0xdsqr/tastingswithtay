@@ -12,28 +12,28 @@
     "generate": "tsr generate"
   },
   "dependencies": {
-    "@tanstack/react-query": "5.108.2",
+    "@tanstack/react-query": "5.108.4",
     "@tanstack/react-router": "1.170.46",
     "@tanstack/react-router-ssr-query": "1.167.3",
-    "@tanstack/react-start": "1.169.7",
+    "@tanstack/react-start": "1.170.0",
     "@twt/core": "workspace:*",
     "@twt/react": "workspace:*",
-    "better-auth": "1.7.27",
-    "effect": "4.1.5",
-    "lucide-react": "1.77.0",
+    "better-auth": "1.7.29",
+    "effect": "4.2.0",
+    "lucide-react": "1.87.0",
     "pg": "8.23.1",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
     "@tailwindcss/vite": "4.3.5",
-    "@tanstack/router-cli": "1.168.0",
+    "@tanstack/router-cli": "1.168.1",
     "@twt/tsconfig": "workspace:*",
-    "@types/react": "19.3.0",
+    "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
-    "@vitejs/plugin-react": "6.3.0",
+    "@vitejs/plugin-react": "6.3.1",
     "nitro": "3.0.261103-rc",
     "tailwindcss": "4.3.5",
-    "vite": "8.3.8"
+    "vite": "8.4.1"
   }
 }
