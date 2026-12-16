@@ -4,10 +4,11 @@ import { Database } from "@twt/core/services/Database"
 import { Storage, isSafeManagedKey, publicUrlForKey } from "@twt/core/services/Storage"
 import { sql } from "@twt/database"
 import { adminAuditLog } from "@twt/database/schema"
-import { Context, DateTime, Effect, Layer } from "effect"
+import { Context, DateTime, Effect, Layer, Option } from "effect"
 import { randomUUID } from "node:crypto"
 import { CurrentAdmin } from "./AdminAccess"
 import { AdminError } from "./errors"
+import { stripImageMetadata } from "./image-sanitize"
 import { detectSupportedImageType } from "../lib/image-file"
 
 export const maxUploadBytes = 10 * 1024 * 1024
@@ -39,36 +40,72 @@ const sanitizeFileName = (fileName: string): string => {
 }
 
 const unsupported = new AdminError({ message: "The file contents are not a supported image." })
+const animated = new AdminError({ message: "Animated or multi-page images are not supported." })
+
+type StoredImage = {
+  readonly bytes: Uint8Array
+  readonly contentType: "image/jpeg" | "image/png" | "image/webp"
+  readonly extension: "jpg" | "png" | "webp"
+  /** False when the image was only stripped of metadata, not re-encoded. */
+  readonly reencoded: boolean
+}
+
+/** Loads the image processor, or nothing on a host whose CPU cannot run it. */
+const loadSharp = Effect.tryPromise(() => import("sharp").then((module) => module.default)).pipe(
+  Effect.tapError((error) =>
+    Effect.logWarning("sharp could not be loaded; uploads are stripped of metadata only", {
+      cause: error.cause instanceof Error ? error.cause.message : String(error.cause),
+    }),
+  ),
+  Effect.option,
+)
 
 /**
- * Re-encodes an upload to WebP: EXIF-rotated, bounded in size, and stripped of
- * metadata. Originals are never stored, because only this step removes
- * EXIF/GPS data — if sharp cannot load, the upload fails.
+ * Prepares an upload for storage. Originals are never stored as uploaded,
+ * because they carry EXIF/GPS data.
+ *
+ * Normally the image is re-encoded to WebP: EXIF-rotated, bounded in size, and
+ * free of metadata. Where sharp cannot load, the file is instead rebuilt from
+ * its image data alone (see `stripImageMetadata`): same pixels and format, no
+ * metadata. AVIF cannot be handled that way and is rejected.
  */
-const reencode = Effect.fn("AdminAssets.reencode")(function* (bytes: Uint8Array) {
-  const sharp = yield* Effect.tryPromise({
-    try: () => import("sharp").then((module) => module.default),
-    catch: () =>
-      new AdminError({ message: "Image processing is temporarily unavailable. Try again later." }),
-  }).pipe(Effect.tapError(() => Effect.logError("sharp could not be loaded; upload rejected")))
+const prepare = Effect.fn("AdminAssets.prepare")(function* (bytes: Uint8Array) {
+  const sharp = yield* loadSharp
+  if (Option.isNone(sharp)) {
+    const result = stripImageMetadata(bytes, maxDecodedPixels)
+    if (result.ok) return { ...result.image, reencoded: false } satisfies StoredImage
+    return yield* result.reason === "animated"
+      ? animated
+      : result.reason === "too-large"
+        ? new AdminError({ message: "The image dimensions are too large." })
+        : result.reason === "unsupported"
+          ? new AdminError({
+              message:
+                "AVIF images cannot be processed right now. Upload a JPEG, PNG, or WebP instead.",
+            })
+          : unsupported
+  }
 
   return yield* Effect.tryPromise({
-    try: async () => {
-      const image = sharp(bytes, { limitInputPixels: maxDecodedPixels, animated: false })
+    try: async (): Promise<StoredImage> => {
+      const image = sharp.value(bytes, { limitInputPixels: maxDecodedPixels, animated: false })
       const metadata = await image.metadata()
       if (!metadata.format || !["avif", "jpeg", "png", "webp"].includes(metadata.format)) {
         throw unsupported
       }
-      if ((metadata.pages ?? 1) !== 1) {
-        throw new AdminError({ message: "Animated or multi-page images are not supported." })
+      if ((metadata.pages ?? 1) !== 1) throw animated
+      return {
+        bytes: new Uint8Array(
+          await image
+            .rotate()
+            .resize({ width: 3200, height: 3200, fit: "inside", withoutEnlargement: true })
+            .webp({ quality: 84, effort: 5 })
+            .toBuffer(),
+        ),
+        contentType: "image/webp",
+        extension: "webp",
+        reencoded: true,
       }
-      return new Uint8Array(
-        await image
-          .rotate()
-          .resize({ width: 3200, height: 3200, fit: "inside", withoutEnlargement: true })
-          .webp({ quality: 84, effort: 5 })
-          .toBuffer(),
-      )
     },
     catch: (cause) => (cause instanceof AdminError ? cause : unsupported),
   })
@@ -182,29 +219,31 @@ export class AdminAssets extends Context.Service<
             : unsupported
         }
 
-        const stored = yield* reencode(options.bytes)
+        const stored = yield* prepare(options.bytes)
         // Keys must be unguessable, so they use the OS CSPRNG rather than Effect's seedable Random.
-        const key = `${options.folder}/${sanitizeFileName(options.fileName)}-${randomUUID()}.webp`
+        const key = `${options.folder}/${sanitizeFileName(options.fileName)}-${randomUUID()}.${stored.extension}`
         yield* Effect.annotateCurrentSpan({
           "twt.image.folder": options.folder,
           "twt.image.key": key,
           "twt.image.source_bytes": options.bytes.byteLength,
-          "twt.image.stored_bytes": stored.byteLength,
+          "twt.image.stored_bytes": stored.bytes.byteLength,
+          "twt.image.reencoded": stored.reencoded,
         })
 
-        yield* storage.put({ key, body: stored, contentType: "image/webp" })
+        yield* storage.put({ key, body: stored.bytes, contentType: stored.contentType })
         yield* recordAudit(actor.id, "asset.upload", key, {
           sourceType: options.contentType,
           sourceBytes: options.bytes.byteLength,
-          storedType: "image/webp",
-          storedBytes: stored.byteLength,
+          storedType: stored.contentType,
+          storedBytes: stored.bytes.byteLength,
+          reencoded: stored.reencoded,
         })
 
         return {
           key,
           url: publicUrlForKey(key),
           bucket: storage.bucket,
-          size: stored.byteLength,
+          size: stored.bytes.byteLength,
           lastModified: DateTime.formatIso(yield* DateTime.now),
         }
       })
