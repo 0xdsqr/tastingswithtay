@@ -3,13 +3,13 @@
   "version": "0.0.0",
   "private": true,
   "dependencies": {
-    "@opentelemetry/exporter-trace-otlp-proto": "0.301.2",
-    "@opentelemetry/instrumentation": "0.301.2",
-    "@opentelemetry/instrumentation-aws-sdk": "0.80.0",
-    "@opentelemetry/instrumentation-http": "0.301.2",
-    "@opentelemetry/instrumentation-pg": "0.78.0",
-    "@opentelemetry/instrumentation-undici": "0.35.1",
-    "@opentelemetry/sdk-node": "0.301.2",
-    "import-in-the-middle": "3.6.0"
+    "@opentelemetry/exporter-trace-otlp-proto": "0.303.0",
+    "@opentelemetry/instrumentation": "0.303.0",
+    "@opentelemetry/instrumentation-aws-sdk": "0.82.0",
+    "@opentelemetry/instrumentation-http": "0.303.0",
+    "@opentelemetry/instrumentation-pg": "0.80.0",
+    "@opentelemetry/instrumentation-undici": "0.37.0",
+    "@opentelemetry/sdk-node": "0.303.0",
+    "import-in-the-middle": "3.7.2"
   }
 }
